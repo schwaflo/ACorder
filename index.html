@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101014" />
+    <title>ACorder · Live-Studio</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img src="./mark.svg" alt="" />ACorder</div>
+        <nav>
+          <button id="studio" class="selected"><i data-lucide="audio-lines"></i>Live-Studio</button
+          ><button id="library"><i data-lucide="library"></i>Aufnahmen</button>
+        </nav>
+        <div class="tools">
+          <button aria-label="Hilfe" title="Hilfe" data-dialog="help">
+            <i data-lucide="circle-question-mark"></i></button
+          ><button aria-label="Einstellungen" title="Einstellungen" data-dialog="settings">
+            <i data-lucide="settings"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="live">
+        <div class="intro">
+          <h1>Live-Studio</h1>
+          <span id="status">Bereit</span>
+          <div class="actions">
+            <button class="btn" id="demo">
+              <i data-lucide="play"></i><span>Demo abspielen</span>
+            </button>
+            <button class="btn primary" id="start">
+              <i data-lucide="mic"></i><span>Mikrofon starten</span>
+            </button>
+          </div>
+        </div>
+        <div class="layout">
+          <section class="panel monitor">
+            <div class="row">
+              <h2><i data-lucide="activity"></i>Live-Monitor</h2>
+              <div class="recorder">
+                <time id="timer">00:00</time
+                ><button id="record" title="Aufnahme starten"><b></b><span>Aufnehmen</span></button>
+              </div>
+            </div>
+            <div class="graph"><canvas id="wave"></canvas></div>
+            <div class="stats">
+              <div>Ton<strong id="tone">–</strong></div>
+              <div>Frequenz<strong id="frequency">–</strong></div>
+              <div>Akkord<strong id="chord">–</strong></div>
+              <div>Tonart<strong id="key">–</strong></div>
+            </div>
+          </section>
+          <aside class="panel setup">
+            <h2><i data-lucide="sliders-horizontal"></i>Klangsetup</h2>
+            <label
+              >Dein Instrument<span class="select"
+                ><span class="badge" id="sourceIcon"></span
+                ><select id="instrument"></select
+                ><i data-lucide="chevron-down"></i></span
+            ></label>
+            <label
+              >Begleitung<span class="select"
+                ><span class="badge" id="bandIcon"></span
+                ><select id="preset"></select
+                ><i data-lucide="chevron-down"></i></span
+            ></label>
+            <label
+              >Tonart<span class="select"
+                ><i data-lucide="sparkles"></i
+                ><select id="tonality">
+                  <option value="auto">Automatisch</option></select
+                ><i data-lucide="chevron-down"></i></span
+            ></label>
+            <fieldset>
+              <legend>Spielweise</legend>
+              <div class="toggle">
+                <label><input type="radio" name="style" checked /><span>Akkorde halten</span></label
+                ><label
+                  ><input type="radio" name="style" id="counter" /><span>Gegenmelodie</span></label
+                >
+              </div>
+            </fieldset>
+            <div class="mixer">
+              <label for="volume"
+                ><span><i data-lucide="volume-2"></i>Begleitung<output for="volume"></output></span
+                ><input id="volume" type="range" value="70"
+              /></label>
+              <label for="room"
+                ><span><i data-lucide="waves"></i>Hall<output for="room"></output></span
+                ><input id="room" type="range" value="25"
+              /></label>
+            </div>
+          </aside>
+          <section class="panel keyboard">
+            <div class="row">
+              <h2><i data-lucide="piano"></i>Klaviatur</h2>
+              <div class="octaves">
+                Oktave<button id="down" aria-label="Oktave tiefer">
+                  <i data-lucide="minus"></i></button
+                ><strong id="oct">4</strong
+                ><button id="up" aria-label="Oktave höher"><i data-lucide="plus"></i></button>
+              </div>
+            </div>
+            <div id="keys"></div>
+            <div class="legend">
+              <span>Melodie</span><span>Begleitung</span
+              ><small><i data-lucide="keyboard"></i>Mit A bis K spielen</small>
+            </div>
+          </section>
+        </div>
+        <p class="hint">
+          <i data-lucide="headphones"></i>Für den Live-Modus empfehlen wir Kopfhörer.
+        </p>
+      </section>
+      <section id="takes" hidden>
+        <div class="intro"><h1>Aufnahmen</h1></div>
+        <p>
+          Aufnahmen bleiben bis zum Neuladen oder Schließen dieses Tabs verfügbar. Lade sie vorher
+          herunter.
+        </p>
+        <div id="list">
+          <p class="panel empty">Noch keine Aufnahmen. Starte eine Aufnahme im Live-Studio.</p>
+        </div>
+      </section>
+    </main>
+    <dialog id="settings">
+      <form method="dialog">
+        <div class="row">
+          <h2>Einstellungen</h2>
+          <button aria-label="Schließen"><i data-lucide="x"></i></button>
+        </div>
+        <label><input type="checkbox" id="monitoring" />Mikrofon mithören</label>
+        <p>
+          Nur mit Kopfhörern verwenden. Die Aufnahme enthält das Mikrofonsignal auch ohne Mithören.
+        </p>
+        <label><input type="checkbox" id="correct" />Tonhöhe korrigieren</label>
+        <p>
+          Stimmt das Mikrofonsignal beim Mithören und Aufnehmen auf den nächsten Halbton.
+          Experimentell, mit zusätzlicher Verzögerung.
+        </p>
+        <label for="gate"
+          >Erkennungsschwelle <output for="gate"></output
+          ><input type="range" id="gate" min="-50" max="-15" value="-40"
+        /></label>
+        <p>Bei lauten Umgebungsgeräuschen den Regler nach rechts schieben.</p>
+      </form>
+    </dialog>
+    <dialog id="help">
+      <form method="dialog">
+        <div class="row">
+          <h2>So spielst du mit ACorder</h2>
+          <button aria-label="Schließen"><i data-lucide="x"></i></button>
+        </div>
+        <p>
+          Wähle dein Instrument und eine Begleitung. Starte das Mikrofon oder spiele mit der
+          Klaviatur. Die schwarzen Tasten erreichst du über W, E, T, Z und U.
+        </p>
+        <p>
+          Spiele einzelne Töne in klingender Tonhöhe. Der Monitor zeigt deutsche Notennamen (H und
+          B). Die Welle visualisiert den Klang stilisiert.
+        </p>
+        <p>
+          Die automatische Tonart ist anfangs eine Schätzung. Bei kurzen Phrasen kannst du die
+          Tonart selbst festlegen. Die Gegenmelodie bewegt sich auch bei gehaltenen Tönen weiter.
+        </p>
+        <p>
+          „Aufnehmen“ erfasst die aktiven Quellen und die Begleitung. Sichere MP3 und MusicXML unter
+          „Aufnahmen“, bevor du den Tab schließt. Audio bleibt lokal.
+        </p>
+        <p>
+          MP3 mit <a href="https://lame.sourceforge.net/" target="_blank" rel="noopener">LAME</a> ·
+          <a href="./credits.txt" target="_blank" rel="noopener">Bibliotheken und Lizenzen</a>
+        </p>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
