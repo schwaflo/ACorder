@@ -68,7 +68,7 @@ export class Engine {
       new Float32Array([0, ...spectrum]),
     )
   }
-  play(n, type, bus, level, pan) {
+  play(n, type, bus, level, pan, fast = false) {
     const ctx = this.ctx,
       t = ctx.currentTime
     const amp = ctx.createGain(),
@@ -76,7 +76,11 @@ export class Engine {
     stereo.pan.value = pan
     amp.connect(stereo).connect(bus)
     amp.gain.setValueAtTime(0, t)
-    amp.gain.setTargetAtTime(level, t, type === 'lead' ? 0.005 : type === 'horn' ? 0.025 : 0.052)
+    amp.gain.setTargetAtTime(
+      level,
+      t,
+      fast || type === 'lead' ? 0.005 : type === 'horn' ? 0.025 : 0.052,
+    )
     const hz = frequency(n),
       wave = this.wave(type, hz)
     const oscillators = (type === 'lead' ? [0] : [-5, 5]).map((detune) => {
@@ -102,9 +106,14 @@ export class Engine {
     return {
       n,
       type,
+      setLevel(value) {
+        if (level === value) return
+        level = value
+        amp.gain.setTargetAtTime(value, ctx.currentTime, 0.045)
+      },
       stop() {
         const now = ctx.currentTime
-        amp.gain.setTargetAtTime(0, now, type === 'lead' ? 0.018 : 0.055)
+        amp.gain.setTargetAtTime(0, now, fast || type === 'lead' ? 0.018 : 0.055)
         oscillators.forEach((o) => o.stop(now + 0.35))
         vibrato?.stop(now + 0.35)
       },
@@ -114,35 +123,54 @@ export class Engine {
     this.solo?.stop()
     this.solo = n == null ? null : this.play(n, 'lead', this.recordMix, 0.18, 0)
   }
-  accompany(chord, preset, counter, onChange) {
-    clearInterval(this.line)
+  accompany(chord, preset, counter, onChange, fast) {
+    this.fast = fast
+    this.voicing = chord
     const voices = chord?.voices ?? []
-    const update = () => {
-      const types = ensembles[preset]
-      const next = voices.map((n, i) => {
-        const old = this.parts[i]
-        if (old?.n === n && old.type === types[i]) return old
-        return this.play(
-          n,
-          types[i],
-          this.expression,
-          i === 0 ? 0.086 : 0.061,
-          [0, -0.55, 0.35, -0.25, 0.58][i],
-        )
-      })
-      for (const part of this.parts) if (!next.includes(part)) part.stop()
-      this.parts = next
+    // Preserve the running counterline when only the mix or third changes.
+    const lineKey = counter && chord ? (chord.gains ? 'open-' + voices[0] : chord.label) : null
+    if (lineKey !== this.lineKey) {
+      clearInterval(this.line)
+      this.lineKey = lineKey
+      this.step = -1
+      if (lineKey)
+        this.line = setInterval(() => {
+          this.step = (this.step + 1) % 6
+          this.renderParts()
+          onChange()
+        }, 480)
     }
-    update()
-    if (counter && chord) {
+    this.preset = preset
+    this.renderParts()
+  }
+  renderParts() {
+    const chord = this.voicing
+    const voices = chord?.voices ?? []
+    if (chord && this.step >= 0) {
       const [a, b, c] = voices.slice(1, 4)
-      let step = 0
-      this.line = setInterval(() => {
-        voices[4] = [b, c, b, a, c, b][step++ % 6] + 12
-        update()
-        onChange()
-      }, 480)
+      const pattern = chord.gains ? [b, a, b, a, a + 12, b] : [b, c, b, a, c, b]
+      voices[4] = pattern[this.step] + 12
     }
+    const types = ensembles[this.preset]
+    const next = voices.map((n, i) => {
+      const old = this.parts[i]
+      const type = types[i] ?? types[1]
+      const level = (i === 0 ? 0.086 : 0.061) * (chord.gains?.[i] ?? 1)
+      if (old?.n === n && old.type === type) {
+        old.setLevel(level)
+        return old
+      }
+      return this.play(
+        n,
+        type,
+        this.expression,
+        level,
+        [0, -0.55, 0.35, -0.25, 0.58, -0.65][i],
+        this.fast,
+      )
+    })
+    for (const part of this.parts) if (!next.includes(part)) part.stop()
+    this.parts = next
   }
   attach(stream) {
     this.tracker.reset()

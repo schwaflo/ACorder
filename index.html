@@ -30,6 +30,9 @@
         <div class="intro">
           <h1>Live-Studio</h1>
           <span id="status">Bereit</span>
+          <button id="conduct" aria-controls="conductor" aria-expanded="false">
+            <i data-lucide="wand"></i>Dirigent
+          </button>
           <div class="actions">
             <button class="btn" id="demo">
               <i data-lucide="play"></i><span>Demo abspielen</span>
@@ -39,6 +42,30 @@
             </button>
           </div>
         </div>
+        <section id="conductor" class="panel" hidden>
+          <div class="baton">
+            <div class="row">
+              <h2>Dirigentenstab</h2>
+              <output id="strength">50 %</output>
+            </div>
+            <p id="motion"></p>
+            <p id="pending" role="status" hidden></p>
+            <div class="row">
+              <button id="sustain" class="btn" aria-pressed="false">C halten</button>
+              <button id="center" class="btn"><i data-lucide="crosshair"></i>Zentrieren</button>
+            </div>
+          </div>
+          <div
+            id="pad"
+            tabindex="0"
+            role="group"
+            aria-label="Neigung mit Pfeiltasten oder Ziehen steuern"
+          >
+            <span>Große Besetzung</span><span>Moll</span><span>Dur</span
+            ><span>Kleine Besetzung</span>
+            <div id="batonPoint"></div>
+          </div>
+        </section>
         <div class="layout">
           <section class="panel monitor">
             <div class="row">
@@ -52,7 +79,9 @@
             <div class="stats">
               <div>Ton<strong id="tone">–</strong></div>
               <div>Frequenz<strong id="frequency">–</strong></div>
-              <div>Akkord<strong id="chord">–</strong></div>
+              <div>
+                <span id="chordTitle" role="status">Akkord</span><strong id="chord">–</strong>
+              </div>
               <div>Tonart<strong id="key">–</strong></div>
             </div>
           </section>
@@ -64,12 +93,26 @@
                 ><select id="instrument"></select
                 ><i data-lucide="chevron-down"></i></span
             ></label>
-            <label
-              >Begleitung<span class="select"
+            <div class="backing">
+              <div class="row">
+                <label for="preset">Begleitung</label>
+                <button
+                  id="backing"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-label="Begleitung"
+                  aria-checked="true"
+                >
+                  An
+                </button>
+              </div>
+              <span class="select"
                 ><span class="badge" id="bandIcon"></span
                 ><select id="preset"></select
-                ><i data-lucide="chevron-down"></i></span
-            ></label>
+                ><i data-lucide="chevron-down"></i
+              ></span>
+            </div>
             <label
               >Tonart<span class="select"
                 ><i data-lucide="sparkles"></i
@@ -77,10 +120,23 @@
                   <option value="auto">Automatisch</option></select
                 ><i data-lucide="chevron-down"></i></span
             ></label>
+            <div class="row root-lock">
+              <label for="lock">Grundakkord halten</label>
+              <button
+                id="lock"
+                class="switch"
+                type="button"
+                role="switch"
+                aria-label="Grundakkord halten"
+                aria-checked="true"
+              >
+                An
+              </button>
+            </div>
             <fieldset>
               <legend>Spielweise</legend>
               <div class="toggle">
-                <label><input type="radio" name="style" checked /><span>Akkorde halten</span></label
+                <label><input type="radio" name="style" checked /><span>Akkorde</span></label
                 ><label
                   ><input type="radio" name="style" id="counter" /><span>Gegenmelodie</span></label
                 >
@@ -107,10 +163,19 @@
                 ><button id="up" aria-label="Oktave höher"><i data-lucide="plus"></i></button>
               </div>
             </div>
-            <div id="keys"></div>
+            <div id="keys" tabindex="-1" role="group" aria-label="Klaviatur"></div>
             <div class="legend">
               <span>Melodie</span><span>Begleitung</span
-              ><small><i data-lucide="keyboard"></i>Mit A bis K spielen</small>
+              ><small><i data-lucide="keyboard"></i>A bis K</small>
+              <button
+                id="beat"
+                aria-keyshortcuts="Space"
+                aria-pressed="false"
+                aria-label="Akkordwechsel beim nächsten Ton"
+                title="Leertaste für einen Akkordwechsel beim nächsten Ton. Erneut drücken zum Abbrechen."
+              >
+                <kbd>Leertaste</kbd><b>Akkordwechsel</b>
+              </button>
             </div>
           </section>
         </div>
@@ -158,12 +223,32 @@
           <button aria-label="Schließen"><i data-lucide="x"></i></button>
         </div>
         <p>
-          Wähle dein Instrument und eine Begleitung. Starte das Mikrofon oder spiele mit der
-          Klaviatur. Die schwarzen Tasten erreichst du über W, E, T, Z und U.
+          Wähle dein Instrument. Die Begleitung ist beim Start an. „Grundakkord halten“ lässt dich
+          z. B. C–D–E über C-Dur spielen. Nach 1,3 Sekunden Pause beginnt eine neue Phrase. Schalte
+          „Grundakkord halten“ aus, wenn die Akkorde der Melodie folgen sollen. Starte das Mikrofon
+          oder spiele mit der Klaviatur. Die schwarzen Tasten erreichst du über W, E, T, Z und U.
+        </p>
+        <p>
+          Drücke die Leertaste vor dem gewünschten Wechsel. Erst beim nächsten Ton sucht ACorder
+          einen passenden Akkord in der aktuellen Tonart. Bei „Grundakkord halten“ bleibt er bis zum
+          nächsten Schlag oder zur Phrasenpause. Mit der Leertaste oder Esc kannst du den
+          vorgemerkten Wechsel abbrechen.
         </p>
         <p>
           Spiele einzelne Töne in klingender Tonhöhe. Der Monitor zeigt deutsche Notennamen (H und
           B). Die Welle visualisiert den Klang stilisiert.
+        </p>
+        <p>
+          Im Dirigentenmodus „C halten“ zum Testen drücken. Nach links neigen für Moll, nach rechts
+          für Dur. Beim Seitenwechsel bleibt der Akkord bis zum nächsten Ton erhalten. Bei
+          automatischer Tonart folgt die Erkennung dieser Vorgabe und wählt einen Akkord mit deinem
+          Melodieton. Hebe die Oberkante für mehr Stimmen. „Zentrieren“ setzt die aktuelle Haltung
+          als Mitte. Du kannst auch direkt im Feld ziehen oder die Pfeiltasten nutzen.
+        </p>
+        <p>
+          In der Mitte startet die Automatik mit Grundton und Quinte. Eine gehaltene Terz ergänzt
+          Dur oder Moll. Nach einer Pause von 1,3 Sekunden beginnt eine neue Phrase. Eine feste
+          Tonart verankert den Grundton und bestimmt die Mitte.
         </p>
         <p>
           Die automatische Tonart ist anfangs eine Schätzung. Bei kurzen Phrasen kannst du die
