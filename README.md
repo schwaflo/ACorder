@@ -44,7 +44,7 @@ npm run test:browser
 
 Der Browsertest benötigt lokal installiertes Google Chrome. Er startet eine Vorschau des Builds mit simuliertem Mikrofon. Mit `npm run test:browser -- --demo` erzeugt er zusätzlich Beispielausgaben im angezeigten temporären Ordner.
 
-Der statische Build liegt in `dist/`. Für die Veröffentlichung über GitHub Pages kann dieses Verzeichnis als Pages-Artefakt bereitgestellt werden. Relative Pfade unterstützen Projekt-Unterverzeichnisse.
+Bei jedem Push auf `main` führt [GitHub Actions](.github/workflows/pages.yml) die Tests aus, baut die App und veröffentlicht den Inhalt von `dist/` auf [GitHub Pages](https://schwaflo.github.io/ACorder/). Als Quelle unter **Settings → Pages → Source** muss **GitHub Actions** ausgewählt sein.
 
 - `src/music.js` enthält Tonerkennung, Tonartschätzung und Akkordwahl.
 - `src/audio.js`, `public/processor.js` und `src/encoder.js` verarbeiten Audio, synthetisieren die Stimmen und kodieren die MP3.
