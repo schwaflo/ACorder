@@ -68,19 +68,18 @@ export class Engine {
       new Float32Array([0, ...spectrum]),
     )
   }
-  play(n, type, bus, level, pan, fast = false) {
+  play(n, type, bus, level, pan, fast = false, legato = false) {
     const ctx = this.ctx,
       t = ctx.currentTime
     const amp = ctx.createGain(),
       stereo = ctx.createStereoPanner()
     stereo.pan.value = pan
     amp.connect(stereo).connect(bus)
-    amp.gain.setValueAtTime(0, t)
-    amp.gain.setTargetAtTime(
-      level,
-      t,
-      fast || type === 'lead' ? 0.005 : type === 'horn' ? 0.025 : 0.052,
-    )
+    // Start at silence even if the audio thread is already processing this block.
+    amp.gain.value = 0
+    const attack =
+      type === 'lead' ? 0.005 : fast ? (legato ? 0.022 : 0.005) : type === 'horn' ? 0.025 : 0.052
+    amp.gain.setTargetAtTime(level, t, attack)
     const hz = frequency(n),
       wave = this.wave(type, hz)
     const oscillators = (type === 'lead' ? [0] : [-5, 5]).map((detune) => {
@@ -106,20 +105,29 @@ export class Engine {
     return {
       n,
       type,
-      setLevel(value) {
-        if (level === value) return
-        level = value
-        amp.gain.setTargetAtTime(value, ctx.currentTime, 0.045)
+      setMix(value, position) {
+        if (pan !== position) {
+          pan = position
+          stereo.pan.setTargetAtTime(position, ctx.currentTime, 0.065)
+        }
+        if (level !== value) {
+          level = value
+          amp.gain.setTargetAtTime(value, ctx.currentTime, 0.045)
+        }
       },
       stop() {
         const now = ctx.currentTime
-        amp.gain.setTargetAtTime(0, now, fast || type === 'lead' ? 0.018 : 0.055)
-        oscillators.forEach((o) => o.stop(now + 0.35))
-        vibrato?.stop(now + 0.35)
+        const release = type === 'lead' ? 0.021 : fast ? 0.038 : 0.06
+        const end = now + 10 * release
+        amp.gain.setTargetAtTime(0, now, release)
+        amp.gain.setValueAtTime(0, end)
+        oscillators.forEach((o) => o.stop(end))
+        vibrato?.stop(end)
       },
     }
   }
   lead(n) {
+    if (this.solo?.n === n && n != null) return
     this.solo?.stop()
     this.solo = n == null ? null : this.play(n, 'lead', this.recordMix, 0.18, 0)
   }
@@ -141,6 +149,12 @@ export class Engine {
         }, 480)
     }
     this.preset = preset
+    clearTimeout(this.releaseTimer)
+    // A brief key-up gap between adjacent keystrokes need not break the chord.
+    if (!chord && fast && this.parts.length) {
+      this.releaseTimer = setTimeout(() => this.renderParts(), 55)
+      return
+    }
     this.renderParts()
   }
   renderParts() {
@@ -152,24 +166,35 @@ export class Engine {
       voices[4] = pattern[this.step] + 12
     }
     const types = ensembles[this.preset]
+    // Match by pitch across the whole chord. A shared note can move to a
+    // different slot after inversion. Keep its oscillator, phase and vibrato.
+    const available = new Set(this.parts)
+    const instruments = voices.map((_, i) => types[i] ?? types[1])
+    const retained = voices.map((n, i) => {
+      const part =
+        [...available].find((p) => p.n === n && p.type === instruments[i]) ??
+        [...available].find((p) => p.n === n && instruments.includes(p.type))
+      if (part) {
+        available.delete(part)
+        const slot = instruments.indexOf(part.type)
+        instruments[slot] = null
+      }
+      return part
+    })
     const next = voices.map((n, i) => {
-      const old = this.parts[i]
-      const type = types[i] ?? types[1]
       const level = (i === 0 ? 0.086 : 0.061) * (chord.gains?.[i] ?? 1)
-      if (old?.n === n && old.type === type) {
-        old.setLevel(level)
+      const pan = [0, -0.55, 0.35, -0.25, 0.58, -0.65][i]
+      const old = retained[i]
+      if (old) {
+        old.setMix(level, pan)
         return old
       }
-      return this.play(
-        n,
-        type,
-        this.expression,
-        level,
-        [0, -0.55, 0.35, -0.25, 0.58, -0.65][i],
-        this.fast,
-      )
+      const slot = instruments[i] ? i : instruments.findIndex(Boolean)
+      const type = instruments[slot]
+      instruments[slot] = null
+      return this.play(n, type, this.expression, level, pan, this.fast, this.parts.length > 0)
     })
-    for (const part of this.parts) if (!next.includes(part)) part.stop()
+    for (const part of available) part.stop()
     this.parts = next
   }
   attach(stream) {

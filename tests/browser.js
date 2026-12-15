@@ -23,7 +23,8 @@ data.writeUInt16LE(2, 32)
 data.writeUInt16LE(16, 34)
 data.write('data', 36)
 data.writeUInt32LE(count * 2, 40)
-for (let i = 0; i < count; i++)
+// Leave one second of silence to test sustain between microphone notes.
+for (let i = 0; i < count - sampleRate; i++)
   data.writeInt16LE(Math.round(6000 * Math.sin((2 * Math.PI * 440 * i) / sampleRate)), 44 + i * 2)
 await writeFile(microphone, data)
 
@@ -57,12 +58,30 @@ try {
   assert.equal(await backing.isChecked(), true)
   const lock = page.getByRole('switch', { name: 'Grundakkord halten' })
   assert.equal(await lock.isChecked(), true)
+  const cue = page.locator('#beat')
+  const pedal = page.getByRole('switch', { name: 'Pedalmodus' })
+  assert.equal(await pedal.isChecked(), false)
+  await pedal.click()
+  await page.keyboard.press('a')
+  await page.waitForTimeout(1400)
+  assert.equal(await page.textContent('#tone'), 'C4')
+  assert.equal(await page.textContent('#status'), 'Pedal')
+  await page.keyboard.press('Space')
+  await page.keyboard.press('a')
+  assert.equal(await cue.getAttribute('aria-pressed'), 'false')
+  assert.equal(await page.textContent('#chord'), 'F')
+  await page.keyboard.press('s')
+  assert.equal(await page.textContent('#tone'), 'D4')
+  assert.equal(await page.locator('#keys .played').count(), 1)
+  await pedal.click()
+  assert.equal(await page.textContent('#tone'), '–')
+  await lock.click()
+  await lock.click()
   for (const key of ['a', 's', 'd']) {
     await page.keyboard.down(key)
     assert.equal(await page.textContent('#chord'), 'C')
     await page.keyboard.up(key)
   }
-  const cue = page.locator('#beat')
   await page.keyboard.down('d')
   await page.keyboard.down('Space')
   await page.keyboard.down('Space')
@@ -112,6 +131,7 @@ try {
   await backing.click()
   await page.selectOption('#preset', 'Virtueller Chor')
   await page.locator('.toggle span').last().click()
+  await pedal.click()
   await page.click('#start')
   await page.waitForFunction(() => document.querySelector('#tone').textContent === 'A4')
   await page.keyboard.press('Space')
@@ -122,8 +142,12 @@ try {
   await page.keyboard.press('Escape')
   assert.equal(await cue.getAttribute('aria-pressed'), 'true')
   await page.keyboard.press('Escape')
-  await page.waitForTimeout(800)
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Pedal')
+  assert.equal(await page.textContent('#tone'), 'A4')
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'Live')
   await page.click('#start')
+  assert.equal(await page.textContent('#tone'), '–')
+  await pedal.click()
   await page.click('#record')
   await page.click('#library')
   await page.waitForSelector('audio')
@@ -231,6 +255,48 @@ try {
   assert.match(await page.textContent('#motion'), /abgelehnt/)
   await page.click('#conduct')
   await page.setViewportSize({ width: 1366, height: 900 })
+  // Record quick C-F-G-C changes without reverb masking short dropouts.
+  await page.locator('#room').press('Home')
+  await page.click('#record')
+  await page.waitForSelector('#record.active')
+  for (const sustain of [false, true]) {
+    if (sustain) await pedal.click()
+    for (const key of ['a', 'h', 's', 'a']) {
+      if (key !== 'a' || (await page.textContent('#key')) !== '–')
+        await page.keyboard.press('Space')
+      await page.keyboard.down(key)
+      await page.waitForTimeout(185)
+      await page.keyboard.up(key)
+      await page.waitForTimeout(20)
+    }
+  }
+  await pedal.click()
+  await page.waitForTimeout(500)
+  await page.click('#record')
+  await page.click('#library')
+  await page.waitForSelector('audio')
+  const envelope = await page.evaluate(async () => {
+    const stream = await fetch(document.querySelector('audio').src)
+    const decoded = await new AudioContext().decodeAudioData(await stream.arrayBuffer())
+    const samples = decoded.getChannelData(0)
+    const block = Math.round(decoded.sampleRate * 0.01)
+    const peaks = []
+    for (let i = 0; i + block <= samples.length; i += block) {
+      let peak = 0
+      for (let j = i; j < i + block; j++) peak = Math.max(peak, Math.abs(samples[j]))
+      peaks.push(peak)
+    }
+    return peaks
+  })
+  const first = envelope.findIndex((x) => x > 0.04)
+  const last = envelope.findLastIndex((x) => x > 0.04)
+  assert.ok(last - first > 120)
+  assert.ok(
+    Math.min(...envelope.slice(first, last)) > 0.001,
+    'Unexpected silence during chord changes',
+  )
+  assert.ok(Math.max(...envelope) < 1, 'Clipping during chord changes')
+  assert.ok(Math.max(...envelope.slice(-10)) < 0.001, 'Stuck voice after release')
   if (process.argv.includes('--demo')) {
     await page.reload()
     assert.equal(await backing.isChecked(), true)

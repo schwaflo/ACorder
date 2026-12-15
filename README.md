@@ -32,6 +32,10 @@ Die im Terminal ausgegebene localhost-Adresse öffnen. Für Mikrofon und Audiopr
 
 Deaktiviere **Grundakkord halten**, damit die Akkorde wieder der Melodie folgen. Mit **Begleitung** kannst du den Klang der Begleitstimmen unabhängig davon ausschalten.
 
+### Pedalmodus
+
+Aktiviere im Klangsetup **Pedalmodus**, um den letzten Ton samt Begleitung nach dem Loslassen weiterklingen zu lassen. Beim nächsten Ton endet der vorherige. Auch der erneute Anschlag derselben Taste zählt. Bei einer Mikrofonpause erzeugt ACorder einen synthetischen Halteton in der erkannten Tonhöhe. Der Pedalmodus ist beim Start aus. Schalte ihn zum Beenden wieder aus oder stoppe das Mikrofon.
+
 ### Mit der Leertaste dirigieren
 
 Die **Leertaste** merkt einen Akkordwechsel vor. Der laufende Ton bleibt unverändert. ACorder wählt erst beim nächsten angeschlagenen oder vom Mikrofon erkannten Ton einen passenden Dreiklang der bisherigen Tonart. Bei einer erneuten Artikulation desselben Mikrofontons muss eine kurze Pause erkannt werden. Die Leertaste funktioniert auch ohne den Dirigentenmodus.

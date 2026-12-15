@@ -89,6 +89,13 @@ let octave = 4,
 const idle = () => mode === 'idle'
 const backing = $('backing')
 const lock = $('lock')
+const pedal = $('pedal')
+let sustained = false
+pedal.onclick = () => {
+  toggle(pedal)
+  if (sustained) update(null)
+  if (mode === 'mic' || mode === 'keyboard') $('keys').focus({ preventScroll: true })
+}
 const isOn = (button) => button.getAttribute('aria-checked') === 'true'
 function toggle(button) {
   const enabled = !isOn(button)
@@ -299,7 +306,23 @@ function conductedNote(p, change, strike) {
   return phrase.arrange(tiltX, tiltY)
 }
 function update(p, force = false) {
-  const change = current?.midi !== p?.midi
+  // Silence releases the physical key, but not the sounding note. Preset
+  // changes must neither retrigger a held note nor consume a queued beat.
+  if (!p && current && isOn(pedal) && (mode === 'keyboard' || mode === 'mic')) {
+    if (!sustained) {
+      sustained = true
+      clearTimeout(decision)
+      if (mode === 'mic') engine.lead(current.midi)
+      $('status').textContent = 'Pedal'
+    }
+    return
+  }
+  const reattack = sustained && !force
+  if (reattack) {
+    sustained = false
+    $('status').textContent = mode === 'mic' ? 'Live' : p ? 'Klaviatur' : 'Bereit'
+  }
+  const change = reattack || current?.midi !== p?.midi
   current = p
   if (p) {
     engine.expression.gain.setTargetAtTime(
@@ -359,8 +382,8 @@ function stop() {
   clearTimeout(loop)
   pressed = null
   if (mode === 'mic') engine.detach()
-  update(null)
   mode = 'idle'
+  update(null)
   buttons()
 }
 function begin(source) {

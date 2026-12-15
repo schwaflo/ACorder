@@ -35,7 +35,7 @@ export class Phrase {
   // Keep the key and the sounding chord separate: e.g. F major in C major.
   downbeat(midi, fixed, x, hold) {
     const side = directedMode(x)
-    const key = keys[fixed] ?? this.soundingKey ?? (this.root === null ? null : keys[this.root])
+    const key = this.soundingKey ?? keys[fixed] ?? (this.root === null ? null : keys[this.root])
     if (!key || (side && side !== key.mode)) {
       // A simultaneous mode gesture takes priority over the old key.
       return this.hear(midi, fixed, true, hold)
